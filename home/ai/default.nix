@@ -74,6 +74,34 @@ let
         name = "LICENSE.emil-skills.md";
         path = skillsDir + "/emil/LICENSE";
       }
+      {
+        name = "LICENSE.shadcn-improve.md";
+        path = skillsDir + "/shadcn/LICENSE";
+      }
+      {
+        name = "LICENSE.kucherenko-jscpd.md";
+        path = skillsDir + "/kucherenko/LICENSE";
+      }
+      {
+        name = "LICENSE.aminblg-simple-english.md";
+        path = skillsDir + "/aminblg/LICENSE";
+      }
+      {
+        name = "LICENSE.vuejs-ai-skills.md";
+        path = skillsDir + "/vuejs-ai/LICENSE";
+      }
+      {
+        name = "LICENSE.anthropic-frontend-design.md";
+        path = skillsDir + "/anthropic/LICENSE";
+      }
+      {
+        name = "LICENSE.ayghri-i-have-adhd.md";
+        path = skillsDir + "/local/i-have-adhd/LICENSE";
+      }
+      {
+        name = "LICENSE.dammyjay93-interface-design.md";
+        path = skillsDir + "/dammyjay93/LICENSE";
+      }
     ]
   );
   # Pinned by flake.lock; update with `nix flake update llm-agents`.
