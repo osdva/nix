@@ -1,0 +1,8 @@
+{
+  "id": "command-code-usage",
+  "name": "Command Code usage",
+  "description": "Shows Command Code plan credits and the 5-hour and weekly limits in Paseo's usage view.",
+  "requirements": {
+    "paseo": ">=0.16.0"
+  }
+}

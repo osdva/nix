@@ -84,6 +84,12 @@
           url = "https://mcp.figma.com/mcp";
           description = "Figma files, components, and design context";
         };
+        # Mobbin design references. Authorise over OAuth once:
+        # `pi mcp login mobbin`.
+        mobbin = {
+          url = "https://api.mobbin.com/mcp";
+          description = "Mobbin mobile and web design references";
+        };
       };
     };
     ".pi/agent/extensions".source = pkgs.runCommandLocal "pi-extensions" { } ''

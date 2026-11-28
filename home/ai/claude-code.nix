@@ -53,6 +53,17 @@
         type = "http";
         url = "https://mcp.figma.com/mcp";
       };
+      # Mobbin design references. Authorise over OAuth once via `/mcp`.
+      mobbin = {
+        type = "http";
+        url = "https://api.mobbin.com/mcp";
+      };
+      # Paper design files. Paper Desktop installs the CLI at ~/.paper/bin.
+      paper = {
+        type = "stdio";
+        command = "/home/osdva/.paper/bin/paper";
+        args = [ "mcp" ];
+      };
     };
   };
 

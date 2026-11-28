@@ -68,6 +68,20 @@
           type = "remote";
           url = "https://mcp.figma.com/mcp";
         };
+        # Mobbin design references. Authorise over OAuth once:
+        # `opencode mcp auth mobbin`.
+        mobbin = {
+          type = "remote";
+          url = "https://api.mobbin.com/mcp";
+        };
+        # Paper design files. Paper Desktop installs the CLI at ~/.paper/bin.
+        paper = {
+          type = "local";
+          command = [
+            "/home/osdva/.paper/bin/paper"
+            "mcp"
+          ];
+        };
       };
     };
   };
