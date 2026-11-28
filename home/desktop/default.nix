@@ -4,6 +4,7 @@
 {
   imports = [
     ./bitwarden.nix
+    ./helium.nix
     ./noctalia.nix
     ./rbw.nix
     ./rclone.nix

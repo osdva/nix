@@ -28,6 +28,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    # Helium isn't in nixpkgs. amaanq's flake repacks the official release
+    # tarball and CI-tests hash bumps before merging.
+    helium = {
+      url = "github:amaanq/helium-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Windscribe isn't in nixpkgs either. This flake repacks upstream's Debian
     # build and supplies the parts that cannot live in a store path: the root
     # helper daemon, the setgid engine wrapper and the firewall/DNS scripts.
