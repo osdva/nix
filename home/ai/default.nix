@@ -102,6 +102,10 @@ let
         name = "LICENSE.dammyjay93-interface-design.md";
         path = skillsDir + "/dammyjay93/LICENSE";
       }
+      {
+        name = "LICENSE.checklist-design.md";
+        path = skillsDir + "/checklist-design/LICENSE";
+      }
     ]
   );
   # Pinned by flake.lock; update with `nix flake update llm-agents`.
