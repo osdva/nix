@@ -4,10 +4,12 @@
 # plugins and provider toggles to it. Rebuilds only deep-merge the settings
 # below into it, and then `paseo reload` applies them to a running daemon.
 #
-# Usage cards come from Paseo's built-in usage sources. Antigravity runs
-# `agy -p /usage` and shows up once an Antigravity agent exists. OpenCode Go
-# reads the key from OpenCode 2's ~/.local/share/opencode/opencode.db; that
-# needs Paseo >= 0.17, so restart a daemon left on an older version.
+# Usage cards come from Paseo's built-in usage sources. There is no Antigravity
+# card: Paseo 0.17.6 removed the source that ran `agy -p /usage` in the
+# background, because Google's consumer terms forbid third-party apps from
+# driving headless `agy -p` (getpaseo/paseo#10953). Run it directly instead.
+# OpenCode Go reads the key from OpenCode 2's ~/.local/share/opencode/opencode.db;
+# that needs Paseo >= 0.17, so restart a daemon left on an older version.
 # Command Code usage comes from the local plugin in files/paseo/command-code-usage.
 {
   config,
