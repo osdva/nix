@@ -70,6 +70,7 @@ function M.build_prompt(opts)
     "Your dispatch id: " .. opts.key,
     "",
     "Rules:",
+    "- The shell's default directory is shared with other tabs and may be another worktree: pass workdir=" .. opts.worktree .. " on every bash call and use absolute paths under the worktree for every file tool.",
     "- Edit files only inside the worktree. Do not push, merge into main, delete branches, or close or update beads: the orchestrator does that.",
     "- Do not ssh to production hosts and do not read env or secret files (.env, /etc/*.env, sops secrets).",
     "- First read AGENTS.md (and the AGENTS.md of the area you touch) and follow its work rules; load every skill it requires with the skill tool.",

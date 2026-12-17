@@ -1,0 +1,22 @@
+# OpenCode Go under a custom slug: the built-in opencode-go provider marks
+# deepseek-v4.1-flash as not supporting thinking and ignores model overrides,
+# so /thinking max never reaches the API. Here thinking_fields send
+# reasoning_effort. The gateway rejects requests without x-opencode-session.
+[ocgo]
+display_name = "OpenCode Go (thinking)"
+protocol = "openai"
+base_url = "https://opencode.ai/zen/go/v1"
+api_key_env = "OPENCODE_API_KEY"
+headers = { "x-opencode-session" = "maki-ocgo" }
+
+[[ocgo.models]]
+id = "deepseek-v4.1-flash"
+like = "opencode-go/deepseek-v4.1-flash"
+tier = "medium"
+supports_thinking = true
+
+[ocgo.models.thinking_fields]
+off = { thinking = { type = "disabled" } }
+low = { reasoning_effort = "low" }
+high = { reasoning_effort = "high" }
+max = { reasoning_effort = "max" }

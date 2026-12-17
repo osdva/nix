@@ -12,7 +12,7 @@ local M = {}
 local home = maki.uv.os_homedir()
 local cfg = {
   profiles = {
-    ["deepseek-max"] = { model = "opencode-go/deepseek-v4.1-flash", thinking = "max", mode = "build" },
+    ["deepseek-max"] = { model = "ocgo/deepseek-v4.1-flash", thinking = "max", mode = "build" },
   },
   default_profile = "deepseek-max",
   max_concurrent = 4,

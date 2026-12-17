@@ -21,6 +21,7 @@
   # automatically; load it with require("<name>") in init.lua.
   xdg.configFile."maki/init.lua".source = ./maki/init.lua;
   xdg.configFile."maki/plugin.toml".source = ./maki/plugin.toml;
+  xdg.configFile."maki/providers.toml".source = ./maki/providers.toml;
   xdg.configFile."maki/lua" = {
     source = ./maki/lua;
     recursive = true;
