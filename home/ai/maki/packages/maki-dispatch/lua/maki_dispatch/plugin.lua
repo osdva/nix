@@ -146,8 +146,13 @@ end
 local function flush_reports()
   local by_caller = {}
   for _, r in ipairs(pending_reports) do
-    by_caller[r.caller] = by_caller[r.caller] or {}
-    table.insert(by_caller[r.caller], r)
+    -- A run resumed before the batch flushed is live again: its stop is stale.
+    local live = runs[r.key]
+    local stale = live and live.finished_at == nil and r.state ~= live.state
+    if not stale then
+      by_caller[r.caller] = by_caller[r.caller] or {}
+      table.insert(by_caller[r.caller], r)
+    end
   end
   pending_reports = {}
   for caller, list in pairs(by_caller) do
