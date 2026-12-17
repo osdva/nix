@@ -9,11 +9,9 @@
 }:
 let
   inherit (lib)
-    concatMapStringsSep
     concatStringsSep
     mapAttrs
     mapAttrsToList
-    optionalString
     ;
 
   # Canonical server definitions. A `url` is a remote HTTP server; a `command`
@@ -49,7 +47,6 @@ let
       # and codex is often launched outside the fish wrapper.
       agents = [
         "claude-code"
-        "maki"
         "opencode"
         "pi"
       ];
@@ -64,7 +61,6 @@ let
       agents = [
         "claude-code"
         "codex"
-        "maki"
       ];
     };
     paper = {
@@ -93,32 +89,11 @@ let
       mapAttrsToList (env: secret: "${env}=(${rbwSecret secret} 2>/dev/null)") (authEnv agent)
     );
 
-  # Literal ${VAR} for configs that expand it at runtime (maki, pi and Claude).
+  # Literal ${VAR} for configs that expand it at runtime (pi and Claude).
   envRef = env: "\${" + env + "}";
 
   headerName = s: s.auth.header or "Authorization";
   headerValue = s: "${s.auth.scheme or "Bearer "}${envRef s.auth.env}";
-
-  toMaki =
-    agent:
-    let
-      render =
-        name: s:
-        if s ? url then
-          ''
-            # ${s.description}
-            [mcp.${name}]
-            url = "${s.url}"
-            ${optionalString (s ? auth) ''headers = { ${headerName s} = "${headerValue s}" }''}
-          ''
-        else
-          ''
-            # ${s.description}
-            [mcp.${name}]
-            command = [ ${concatMapStringsSep ", " (c: "\"${c}\"") ([ s.command ] ++ (s.args or [ ]))} ]
-          '';
-    in
-    concatStringsSep "\n" (mapAttrsToList render (forAgent agent));
 
   toAgy =
     agent:
@@ -228,7 +203,6 @@ in
     forAgent
     authEnv
     fishEnvPrefix
-    toMaki
     toAgy
     toPi
     toClaude

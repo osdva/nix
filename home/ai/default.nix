@@ -149,7 +149,6 @@ in
     ./claude-code.nix
     ./codex.nix
     ./herdr.nix
-    ./maki.nix
     ./opencode.nix
     ./paseo.nix
     ./pi.nix
@@ -171,7 +170,7 @@ in
     llmAgents.rtk
   ];
 
-  # opencode and maki discover ~/.agents/skills. Link each shared
+  # opencode discovers ~/.agents/skills. Link each shared
   # skill individually so entries an agent manages itself stay untouched.
   home.file = lib.listToAttrs (
     map (s: {
