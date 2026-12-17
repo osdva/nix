@@ -69,6 +69,8 @@ function M.build_prompt(opts)
     "Main checkout (never edit it): " .. opts.repo,
     "Your dispatch id: " .. opts.key,
     "",
+    "Load the maki-dispatch-worker skill first: it is your protocol with the orchestrator.",
+    "",
     "Rules:",
     "- The shell's default directory is shared with other tabs and may be another worktree: pass workdir=" .. opts.worktree .. " on every bash call and use absolute paths under the worktree for every file tool.",
     "- Edit files only inside the worktree. Do not push, merge into main, delete branches, or close or update beads: the orchestrator does that.",
