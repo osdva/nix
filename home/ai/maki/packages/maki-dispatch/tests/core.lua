@@ -140,11 +140,24 @@ case("status", function()
   eq(core.status_text(core.status_counts({}, "o")), nil)
 end)
 
-case("queue", function()
-  local n = core.next_to_start({ "a", "b", "c" }, 3, 4)
-  eq(#n, 1)
-  eq(n[1], "a")
-  eq(#core.next_to_start({ "a" }, 5, 4), 0)
+case("queue limits", function()
+  local runs = {
+    r1 = { repo_name = "big", state = "running" },
+    r2 = { repo_name = "big", state = "gating" },
+    q1 = { repo_name = "big", state = "queued" },
+    q2 = { repo_name = "small", state = "queued" },
+    q3 = { repo_name = "small", state = "queued" },
+    d1 = { repo_name = "small", state = "done" },
+  }
+  local limits = { total = 4, per_repo = { big = 2 } }
+  local p = core.pick_startable({ "q1", "q2", "q3" }, runs, limits)
+  eq(#p, 2)
+  eq(p[1], "q2")
+  eq(p[2], "q3")
+  p = core.pick_startable({ "q2", "q3" }, runs, { total = 3, per_repo = {} })
+  eq(#p, 1)
+  eq(p[1], "q2")
+  eq(#core.pick_startable({ "missing" }, runs, limits), 0)
 end)
 
 if failures > 0 then

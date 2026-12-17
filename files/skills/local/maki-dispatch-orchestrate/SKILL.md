@@ -9,7 +9,7 @@ You are the orchestrator. Each dispatched run is a maki tab with its own git wor
 
 ## Steps
 
-1. **Plan the wave.** Run `bd ready` in the repo. Pick beads that are unblocked and touch separate areas; one bead per tab, at most 4 run at once (the rest queue). Done when every bead in the wave has acceptance criteria a worker can check alone.
+1. **Plan the wave.** Run `bd ready` in the repo. Pick beads that are unblocked and touch separate areas; one bead per tab. Runs beyond the limits wait in the queue. Done when every bead in the wave has acceptance criteria a worker can check alone.
 2. **Start.** `dispatch` with `action=start`, `repo` = absolute path of the main checkout, `beads` = ids (or `prompt` + `title` for a repo without beads). The plugin claims each bead. Done when the tool lists every key as queued.
 3. **Wait.** End your turn. Questions and reports wake you; status notes wait for your next turn. Sleeping or polling `runs.json` burns your context for nothing.
 4. **Answer.** A `[dispatch <- KEY · question #ID]` message blocks that worker until you answer: `dispatch_message` with `to=KEY`, `type=reply`, `reply_to=ID`. Done when every open question has a reply.
@@ -26,7 +26,8 @@ You are the orchestrator. Each dispatched run is a maki tab with its own git wor
 
 - **status**: `dispatch action=status` lists every run with state, gate and worktree.
 - **retune**: `dispatch action=retune key=KEY` with `profile`, or `model` and/or `thinking`. Applies from the tab's next model call. Use it to raise effort on a struggling run or drop it for mechanical work.
-- **resume**: works on any stopped run whose tab is still open; optional `prompt` replaces the default "continue".
+- **resume**: works on any stopped run whose tab is still open; optional `prompt` replaces the default "continue". When the limits are full the run queues and resumes when a slot frees.
+- **Limits** live in the package entry file (below): `max_concurrent` tabs across repos, `repo_limits` per repo, and `gate_slots` gates at once on the machine. A run waiting for the gate slot shows as gating.
 - **Messaging a worker**: `dispatch_message to=KEY type=task` assigns extra work and wakes it; `type=status` informs without waking. Worker-to-worker messages reach you as copies.
 - **Reload cancels every tab.** `/reload`, a restart or `nh os switch` + `/reload` cancels each running turn; the runs show `interrupted` and need `resume`. Do plugin or config changes between waves.
 - **Worktrees** live in `~/.local/share/maki-dispatch/worktrees/<repo>/<key>`; state in `~/.local/share/maki-dispatch/runs.json`, which survives reloads.

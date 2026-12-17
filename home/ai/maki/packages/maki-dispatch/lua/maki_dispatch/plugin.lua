@@ -16,6 +16,8 @@ local cfg = {
   },
   default_profile = "deepseek-max",
   max_concurrent = 4,
+  repo_limits = {},
+  gate_slots = 1,
   stall_minutes = 120,
   poll_ms = 15000,
   report_delay_ms = 20000,
@@ -34,6 +36,7 @@ local pending_reports = {}
 local flush_scheduled = false
 local msg_counter = math.floor(os.time())
 local tab_lock = maki.async.semaphore(1)
+local gate_lock
 
 local function now()
   return os.time()
@@ -128,16 +131,6 @@ local function run_by_session(session_id)
   return nil
 end
 
-local function running_count()
-  local n = 0
-  for _, r in pairs(runs) do
-    if r.state == "running" or r.state == "gating" then
-      n = n + 1
-    end
-  end
-  return n
-end
-
 local function deliver(session_id, text, wake)
   if wake then
     local res, err = maki.session.prompt(text, { session = session_id })
@@ -205,11 +198,15 @@ local function finish(run, state)
     save()
     local cmd = cfg.gates[run.repo_name]
     if cmd then
-      local res, err = sh(cmd, run.worktree, cfg.gate_timeout_ms)
-      if res then
+      -- Gates are the heavy part (compilers, test runners): one machine-wide
+      -- slot by default, so parallel tabs queue here instead of thrashing.
+      local permit = gate_lock:acquire()
+      local ok, res, err = pcall(sh, cmd, run.worktree, cfg.gate_timeout_ms)
+      permit:release()
+      if ok and res then
         run.gate = core.gate_summary(cmd, res.code, res.out, res.err)
       else
-        run.gate = { status = "failed", text = cmd .. " -> did not finish: " .. tostring(err) }
+        run.gate = { status = "failed", text = cmd .. " -> did not finish: " .. tostring(ok and err or res) }
       end
     else
       run.gate = core.gate_summary(nil)
@@ -334,6 +331,22 @@ local function start(run)
   run.state = "running"
   run.started_at = now()
   save()
+  if run.resume_text then
+    local text = run.resume_text
+    run.resume_text = nil
+    local res, err = maki.session.prompt(text, { session = run.session })
+    if not res then
+      run.summary = "could not resume the tab: " .. tostring(err)
+      run.state = "failed"
+      run.finished_at = now()
+      save()
+      queue_report(run)
+      return
+    end
+    save()
+    monitor(run)
+    return
+  end
   local ok, err = open_tab(run)
   if not ok then
     run.summary = "could not open the tab: " .. tostring(err)
@@ -348,11 +361,23 @@ local function start(run)
 end
 
 pump = function()
-  local keys = core.next_to_start(queue, running_count(), cfg.max_concurrent)
+  local keys = core.pick_startable(queue, runs, { total = cfg.max_concurrent, per_repo = cfg.repo_limits })
+  local picked = {}
   for _, key in ipairs(keys) do
-    table.remove(queue, 1)
+    picked[key] = true
+  end
+  local rest = {}
+  for _, key in ipairs(queue) do
+    if not picked[key] and runs[key] and runs[key].state == "queued" then
+      rest[#rest + 1] = key
+    end
+  end
+  queue = rest
+  for _, key in ipairs(keys) do
     local run = runs[key]
     if run and run.state == "queued" then
+      -- Take the slot now, so the next pump counts it before start() runs.
+      run.state = "running"
       maki.async.spawn(function()
         start(run)
       end)
@@ -504,15 +529,15 @@ local function dispatch_resume(input)
   if not text or core.trim(text) == "" then
     text = "Continue your task from where you stopped. Remember: workdir=" .. run.worktree .. " on every bash call."
   end
-  local res, err = maki.session.prompt(text, { session = run.session })
-  if not res then
-    return nil, "prompt: " .. tostring(err)
-  end
-  run.state = "running"
-  run.started_at = now()
   run.gate, run.reply, run.finished_at, run.flagged_input = nil, nil, nil, nil
+  run.resume_text = text
+  run.state = "queued"
+  table.insert(queue, 1, run.key)
   save()
-  monitor(run)
+  pump()
+  if run.state == "queued" then
+    return run.key .. " queued for resume (repo or total limit reached)"
+  end
   return run.key .. " resumed"
 end
 
@@ -829,7 +854,7 @@ end
 
 function M.setup(opts)
   for k, v in pairs(opts or {}) do
-    if k == "profiles" or k == "gates" then
+    if k == "profiles" or k == "gates" or k == "repo_limits" then
       for name, value in pairs(v) do
         cfg[k][name] = value
       end
@@ -837,6 +862,7 @@ function M.setup(opts)
       cfg[k] = v
     end
   end
+  gate_lock = maki.async.semaphore(cfg.gate_slots)
   register()
   register_pins()
   maki.async.spawn(function()

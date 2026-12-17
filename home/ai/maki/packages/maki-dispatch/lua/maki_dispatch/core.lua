@@ -235,14 +235,33 @@ function M.format_report(runs)
   return table.concat(out, "\n")
 end
 
--- Next queued keys to start given running count and limit.
-function M.next_to_start(queue, running, limit)
-  local free = math.max(0, limit - running)
-  local out = {}
-  for i = 1, math.min(free, #queue) do
-    out[#out + 1] = queue[i]
+local OCCUPYING = { running = true, gating = true }
+
+-- Queued keys that may start now, in queue order. limits: total (all repos)
+-- and per_repo[repo_name], falling back to total. Running and gating runs
+-- hold a slot; a queued run of a full repo does not block later repos.
+function M.pick_startable(queue, runs, limits)
+  local total, by_repo = 0, {}
+  for _, r in pairs(runs) do
+    if OCCUPYING[r.state] then
+      total = total + 1
+      by_repo[r.repo_name] = (by_repo[r.repo_name] or 0) + 1
+    end
   end
-  return out
+  local picked = {}
+  for _, key in ipairs(queue) do
+    local r = runs[key]
+    if r and r.state == "queued" then
+      local cap = (limits.per_repo or {})[r.repo_name] or limits.total
+      local used = by_repo[r.repo_name] or 0
+      if total < limits.total and used < cap then
+        picked[#picked + 1] = key
+        total = total + 1
+        by_repo[r.repo_name] = used + 1
+      end
+    end
+  end
+  return picked
 end
 
 local ACTIVE = { running = true, gating = true, queued = true }
