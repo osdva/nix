@@ -1,0 +1,121 @@
+-- luajit tests/core.lua (from the package root)
+package.path = "lua/?.lua;" .. package.path
+local core = require("maki_dispatch.core")
+
+local failures = 0
+local function case(name, fn)
+  local ok, err = pcall(fn)
+  if not ok then
+    failures = failures + 1
+    print("FAIL " .. name .. ": " .. tostring(err))
+  end
+end
+local function eq(a, b)
+  if a ~= b then
+    error(("expected %q, got %q"):format(tostring(b), tostring(a)), 2)
+  end
+end
+local function has(s, sub)
+  if not tostring(s):find(sub, 1, true) then
+    error(("%q not found in:\n%s"):format(sub, tostring(s)), 2)
+  end
+end
+
+case("slug", function()
+  eq(core.slug("Admin MCP tool get_offer_coverage per Store!"), "admin-mcp-tool-get-offer-coverage-per-st")
+  eq(core.slug("  ---  "), "task")
+  eq(core.slug("Read-only Postgres role", 12), "read-only-po")
+end)
+
+case("names", function()
+  eq(core.branch_name("bv2-ivrq.2", "Admin MCP tool"), "bv2-ivrq.2-admin-mcp-tool")
+  eq(core.worktree_path("/w", "baratorama_v2", "bv2-ivrq.2"), "/w/baratorama_v2/bv2-ivrq.2")
+  eq(core.worktree_path("/w", "r", "a/b c"), "/w/r/a-b-c")
+  eq(core.basename("/home/x/dev/nix/"), "nix")
+end)
+
+case("bead task skips empty sections", function()
+  local t = core.bead_task({ id = "x-1", title = " T ", description = "D", design = "", acceptance_criteria = "A" })
+  has(t, "Bead x-1: T")
+  has(t, "Description:\nD")
+  has(t, "Acceptance:\nA")
+  eq(t:find("Design:", 1, true), nil)
+end)
+
+case("prompt", function()
+  local p = core.build_prompt({ repo = "/r", worktree = "/w", branch = "b", key = "k", task = "DO IT", has_brief = true })
+  has(p, "Worktree (your working directory): /w")
+  has(p, "worktree-agent.md")
+  has(p, "dispatch_message")
+  eq(p:sub(-5), "DO IT")
+  local q = core.build_prompt({ repo = "/r", worktree = "/w", branch = "b", key = "k", task = "x" })
+  eq(q:find("worktree-agent.md", 1, true), nil)
+end)
+
+case("routing", function()
+  local r = core.route("bv2-1", "orchestrator")
+  eq(#r, 1)
+  eq(r[1], "orchestrator")
+  r = core.route("orchestrator", "bv2-1")
+  eq(#r, 1)
+  r = core.route("bv2-1", "bv2-2")
+  eq(#r, 2)
+  eq(r[2], "orchestrator")
+end)
+
+case("validate", function()
+  eq(core.validate_message({ to = "", content = "x" }), "to is required")
+  eq(core.validate_message({ to = "a", type = "nope", content = "x" }), "type must be task, reply, question or status")
+  eq(core.validate_message({ to = "a", content = " " }), "content is required")
+  eq(core.validate_message({ to = "a", content = "x" }), nil)
+  eq(core.WAKING.status, nil)
+  eq(core.WAKING.question, true)
+end)
+
+case("message format", function()
+  local m = core.format_message("bv2-1", "reply", "00ff", " hi ", "a31f")
+  eq(m, "[dispatch <- bv2-1 · reply #00ff] (re #a31f)\nhi")
+end)
+
+case("gate summary", function()
+  eq(core.gate_summary(nil).status, "none")
+  local g = core.gate_summary("just check", 0, "a\nb\nc\n", "", 2)
+  eq(g.status, "passed")
+  has(g.text, "just check -> passed (exit 0)\nb\nc")
+  eq(core.gate_summary("x", 2, "", "boom").status, "failed")
+end)
+
+case("last assistant text", function()
+  local msgs = {
+    { role = "user", content = { { type = "text", text = "go" } } },
+    { role = "assistant", content = { { type = "text", text = "done here" } } },
+    { role = "assistant", content = { { type = "tool_use", name = "bash" } } },
+  }
+  eq(core.last_assistant_text(msgs), "done here")
+  eq(core.last_assistant_text({}), "")
+end)
+
+case("report", function()
+  local r = core.format_report({
+    { key = "k1", state = "done", branch = "b1", worktree = "/w1", gate = { text = "g ok" }, reply = "R" },
+    { key = "k2", state = "stalled", branch = "b2", worktree = "/w2", summary = "S" },
+  })
+  has(r, "2 run(s) finished")
+  has(r, "## k1 (done)")
+  has(r, "gate: g ok")
+  has(r, "reply:\nR")
+  has(r, "last message (no reply sent):\nS")
+end)
+
+case("queue", function()
+  local n = core.next_to_start({ "a", "b", "c" }, 3, 4)
+  eq(#n, 1)
+  eq(n[1], "a")
+  eq(#core.next_to_start({ "a" }, 5, 4), 0)
+end)
+
+if failures > 0 then
+  print(failures .. " failure(s)")
+  os.exit(1)
+end
+print("ok")

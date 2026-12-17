@@ -25,6 +25,10 @@
     source = ./maki/lua;
     recursive = true;
   };
+  # Hand-placed packages: maki grants each one exactly what its own plugin.toml
+  # requests, without the global plugin.toml or an approval prompt.
+  xdg.dataFile."maki/site/pack/nix/start/maki-dispatch".source = ./maki/packages/maki-dispatch;
+
   # A theme here with a built-in name replaces that built-in.
   xdg.configFile."maki/themes" = {
     source = ./maki/themes;
