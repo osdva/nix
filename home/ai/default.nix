@@ -147,6 +147,7 @@ in
     ./agy.nix
     ./claude-code.nix
     ./codex.nix
+    ./herdr.nix
     ./maki.nix
     ./opencode.nix
     ./paseo.nix

@@ -39,7 +39,7 @@
     shellAliases.oc = "OPENCODE_EXPERIMENTAL=true opencode";
   };
 
-  # Local tools (herdr, paseo) live in ~/.local/bin.
+  # Local tools (the Herdr app) live in ~/.local/bin.
   home.sessionPath = [ "$HOME/.local/bin" ];
 
   # The coordinator, developer and verifier agents are available to every
