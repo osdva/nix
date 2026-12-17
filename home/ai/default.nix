@@ -67,8 +67,8 @@ let
         path = skillsDir + "/uphiago/LICENSE";
       }
       {
-        name = "LICENSE.pstack.md";
-        path = skillsDir + "/pstack/LICENSE";
+        name = "LICENSE.poteto-skills.md";
+        path = skillsDir + "/poteto/LICENSE";
       }
       {
         name = "LICENSE.emil-skills.md";
