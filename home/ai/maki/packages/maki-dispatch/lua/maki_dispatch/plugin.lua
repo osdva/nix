@@ -129,7 +129,16 @@ local function flush_reports()
 end
 
 local function queue_report(run)
-  table.insert(pending_reports, run)
+  table.insert(pending_reports, {
+    key = run.key,
+    caller = run.caller,
+    state = run.state,
+    branch = run.branch,
+    worktree = run.worktree,
+    gate = run.gate,
+    reply = run.reply,
+    summary = run.summary,
+  })
   if flush_scheduled then
     return
   end
@@ -615,6 +624,61 @@ local function send_message(sender_session, input)
   return "#" .. id .. " sent to " .. table.concat(delivered, ", ")
 end
 
+-- Pin dispatched tabs to their worktree. maki keeps one shell directory per
+-- process, which /cd moves for every tab, so relative paths and bash calls
+-- without workdir would land in whichever worktree was opened last.
+local PATH_TOOLS = { read = true, write = true, edit = true, multiedit = true, edit_lines = true, index = true }
+local DIR_TOOLS = { grep = true, glob = true, list = true }
+
+local function pin_input(input, ctx)
+  local run = ctx and ctx.session_id and run_by_session(ctx.session_id)
+  if not run or type(input) ~= "table" then
+    return nil
+  end
+  local tool = ctx.tool
+  if tool == "bash" then
+    if input.workdir == nil or input.workdir == "" then
+      input.workdir = run.worktree
+      return input
+    end
+    local rewritten = core.pin_path(input.workdir, run.worktree)
+    if rewritten ~= input.workdir then
+      input.workdir = rewritten
+      return input
+    end
+    return nil
+  end
+  if PATH_TOOLS[tool] or DIR_TOOLS[tool] then
+    local path = input.path
+    if (path == nil or path == "") and DIR_TOOLS[tool] then
+      input.path = run.worktree
+      return input
+    end
+    local rewritten = core.pin_path(path, run.worktree)
+    if rewritten ~= path then
+      input.path = rewritten
+      return input
+    end
+  end
+  return nil
+end
+
+local function register_pins()
+  local tools = { "bash" }
+  for name in pairs(PATH_TOOLS) do
+    tools[#tools + 1] = name
+  end
+  for name in pairs(DIR_TOOLS) do
+    tools[#tools + 1] = name
+  end
+  for _, name in ipairs(tools) do
+    maki.api.set_slot("tool." .. name .. ".input", function(prev, input, ctx)
+      local pinned = pin_input(input, ctx)
+      return prev(pinned or input, ctx)
+    end)
+  end
+end
+
 -- Registration ---------------------------------------------------------------
 
 local function register()
@@ -731,6 +795,7 @@ function M.setup(opts)
     end
   end
   register()
+  register_pins()
   maki.async.spawn(function()
     load()
     for _, run in pairs(runs) do

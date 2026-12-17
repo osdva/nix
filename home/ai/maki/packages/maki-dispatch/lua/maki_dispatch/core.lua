@@ -190,6 +190,22 @@ function M.was_cancelled(messages)
   return M.trim(text_of(last.content)) == "[Cancelled by user]"
 end
 
+-- A relative path, or nil, resolves under the worktree. Absolute and ~ paths
+-- are left alone.
+function M.pin_path(path, worktree)
+  if type(path) ~= "string" or path == "" then
+    return path
+  end
+  local first = path:sub(1, 1)
+  if first == "/" or first == "~" then
+    return path
+  end
+  if path == "." then
+    return worktree
+  end
+  return worktree .. "/" .. path:gsub("^%./", "")
+end
+
 function M.clip(s, max)
   s = tostring(s or "")
   if #s <= max then
