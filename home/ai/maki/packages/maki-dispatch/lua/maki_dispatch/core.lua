@@ -217,11 +217,39 @@ function M.clip(s, max)
 end
 
 -- run: key, branch, worktree, state, reply, summary, gate
+-- Commits on the branch and uncommitted paths in the worktree, with a warning
+-- when the gate would run on work the branch does not hold.
+function M.git_state(commits, porcelain)
+  local dirty = 0
+  for line in tostring(porcelain or ""):gmatch("[^\n]+") do
+    if M.trim(line) ~= "" then
+      dirty = dirty + 1
+    end
+  end
+  local warn
+  if commits == 0 then
+    warn = "no commits on the branch"
+  elseif dirty > 0 then
+    warn = dirty .. " uncommitted path(s)"
+  end
+  if commits == 0 and dirty > 0 then
+    warn = warn .. ", " .. dirty .. " uncommitted path(s)"
+  end
+  return { commits = commits, dirty = dirty, warn = warn }
+end
+
 function M.format_report(runs)
   local out = { "[dispatch report] " .. #runs .. " run(s) finished", "" }
   for _, r in ipairs(runs) do
     out[#out + 1] = "## " .. r.key .. " (" .. r.state .. ")"
     out[#out + 1] = "branch: " .. r.branch .. "  worktree: " .. r.worktree
+    if r.git then
+      local line = "git: " .. tostring(r.git.commits) .. " commit(s), " .. r.git.dirty .. " uncommitted"
+      if r.git.warn then
+        line = line .. " -- WARNING: " .. r.git.warn .. "; the gate ran on uncommitted work"
+      end
+      out[#out + 1] = line
+    end
     if r.gate then
       out[#out + 1] = "gate: " .. r.gate.text
     end

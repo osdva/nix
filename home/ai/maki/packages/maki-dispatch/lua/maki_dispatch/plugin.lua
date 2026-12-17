@@ -171,6 +171,7 @@ local function queue_report(run)
     branch = run.branch,
     worktree = run.worktree,
     gate = run.gate,
+    git = run.git,
     reply = run.reply,
     summary = run.summary,
   })
@@ -196,6 +197,11 @@ local function finish(run, state)
     state = "interrupted"
     run.summary = "turn was cancelled (Esc, /reload or restart); resume with dispatch action=resume. Last message: "
       .. run.summary
+  end
+  if state == "done" or state == "stalled" then
+    local ahead = sh({ "git", "-C", run.worktree, "rev-list", "--count", "main..HEAD" }, run.worktree)
+    local dirty = sh({ "git", "-C", run.worktree, "status", "--porcelain", "--untracked-files=normal" }, run.worktree)
+    run.git = core.git_state(ahead and tonumber(core.trim(ahead.out)), dirty and dirty.out)
   end
   if state == "done" then
     run.state = "gating"

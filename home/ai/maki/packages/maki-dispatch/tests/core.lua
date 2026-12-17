@@ -140,6 +140,16 @@ case("status", function()
   eq(core.status_text(core.status_counts({}, "o")), nil)
 end)
 
+case("git state", function()
+  local g = core.git_state(0, " M a.ex\n?? b.ex\n")
+  eq(g.dirty, 2)
+  eq(g.warn, "no commits on the branch, 2 uncommitted path(s)")
+  eq(core.git_state(3, "").warn, nil)
+  eq(core.git_state(1, " M x\n").warn, "1 uncommitted path(s)")
+  local r = core.format_report({ { key = "k", state = "done", branch = "b", worktree = "/w", git = g } })
+  has(r, "git: 0 commit(s), 2 uncommitted -- WARNING: no commits on the branch")
+end)
+
 case("queue limits", function()
   local runs = {
     r1 = { repo_name = "big", state = "running", max_tabs = 2 },
