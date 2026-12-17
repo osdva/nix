@@ -16,15 +16,14 @@ local cfg = {
   },
   default_profile = "deepseek-max",
   max_concurrent = 4,
-  repo_limits = {},
   gate_slots = 1,
+  draft_wait_ms = 30000,
   stall_minutes = 120,
   poll_ms = 15000,
   report_delay_ms = 20000,
   gate_timeout_ms = 45 * 60 * 1000,
   worktree_root = home .. "/.local/share/maki-dispatch/worktrees",
   state_file = home .. "/.local/share/maki-dispatch/runs.json",
-  gates = {},
 }
 
 -- runs[key] = { key, repo, repo_name, bead, title, branch, worktree, profile,
@@ -196,7 +195,7 @@ local function finish(run, state)
   if state == "done" then
     run.state = "gating"
     save()
-    local cmd = cfg.gates[run.repo_name]
+    local cmd = run.gate_cmd
     if cmd then
       -- Gates are the heavy part (compilers, test runners): one machine-wide
       -- slot by default, so parallel tabs queue here instead of thrashing.
@@ -283,8 +282,23 @@ local function cd_focused(session_id, dir)
   return true
 end
 
+-- Opening a tab steals focus for the /cd. Wait while someone is typing in the
+-- focused tab, up to draft_wait_ms, so the switch does not land mid-sentence.
+local function wait_for_empty_draft()
+  local deadline = cfg.draft_wait_ms
+  while deadline > 0 do
+    local st = maki.ui.input()
+    if not st or core.trim(st.text) == "" then
+      return
+    end
+    maki.async.sleep(500)
+    deadline = deadline - 500
+  end
+end
+
 local function open_tab(run)
   local permit = tab_lock:acquire()
+  wait_for_empty_draft()
   local caller_cwd = run.caller and cwd_of(run.caller)
   local ok, err = pcall(function()
     local profile = cfg.profiles[run.profile]
@@ -361,7 +375,7 @@ local function start(run)
 end
 
 pump = function()
-  local keys = core.pick_startable(queue, runs, { total = cfg.max_concurrent, per_repo = cfg.repo_limits })
+  local keys = core.pick_startable(queue, runs, { total = cfg.max_concurrent })
   local picked = {}
   for _, key in ipairs(keys) do
     picked[key] = true
@@ -433,6 +447,10 @@ local function prepare(spec)
     return nil, "unknown profile " .. tostring(profile)
   end
   local repo_name = core.basename(repo)
+  local repo_cfg, cerr = core.parse_repo_config(maki.fs.read(repo .. "/" .. core.REPO_CONFIG), maki.json.decode)
+  if not repo_cfg then
+    return nil, cerr
+  end
   local key, title, task
   if spec.bead then
     local bead, err = bead_json(repo, spec.bead)
@@ -468,6 +486,8 @@ local function prepare(spec)
     worktree = worktree,
     profile = profile,
     caller = spec.caller,
+    gate_cmd = repo_cfg.gate,
+    max_tabs = repo_cfg.max_tabs,
     state = "queued",
     prompt = core.build_prompt({
       repo = repo,
@@ -475,7 +495,7 @@ local function prepare(spec)
       branch = branch,
       key = key,
       task = task,
-      has_brief = maki.fs.metadata(repo .. "/.agents/briefs/worktree-agent.md") ~= nil,
+      brief = repo_cfg.brief,
     }),
   }
   runs[key] = run
@@ -777,25 +797,56 @@ The dispatcher never merges, pushes or closes beads. Message running tabs with d
     },
     handler = function(input, ctx)
       local action = input.action or "start"
-      local out, err, failed
+      local caller = ctx:session_id()
       if action == "status" then
-        out = dispatch_status()
-      elseif action == "resume" then
-        out, err = dispatch_resume(input)
-      elseif action == "retune" then
-        out, err = dispatch_retune(input, ctx:session_id())
-      elseif action == "clean" then
-        out, err = dispatch_clean(input)
-      else
-        if not input.repo then
-          return { llm_output = "error: repo is required", is_error = true }
+        return dispatch_status()
+      end
+      if action == "retune" then
+        local out, err = dispatch_retune(input, caller)
+        if err then
+          return { llm_output = "error: " .. err, is_error = true }
         end
-        out, err, failed = dispatch_start(input, ctx:session_id())
+        return out
       end
-      if err then
-        return { llm_output = "error: " .. err, is_error = true }
+      -- start, resume and clean run git, bd and tab switches: validate here,
+      -- do the work in a plugin task, and report back as a message.
+      local work
+      if action == "resume" or action == "clean" then
+        if not runs[input.key or ""] then
+          return { llm_output = "error: unknown run " .. tostring(input.key), is_error = true }
+        end
+        work = function()
+          if action == "resume" then
+            return dispatch_resume(input)
+          end
+          return dispatch_clean(input)
+        end
+      else
+        if not input.repo or not maki.fs.metadata(input.repo:gsub("/+$", "") .. "/.git") then
+          return { llm_output = "error: repo must be the absolute path of a git checkout", is_error = true }
+        end
+        if #(input.beads or {}) == 0 and core.trim(input.prompt) == "" then
+          return { llm_output = "error: give beads or prompt", is_error = true }
+        end
+        work = function()
+          return dispatch_start(input, caller)
+        end
       end
-      return { llm_output = out, is_error = failed == true }
+      maki.async.spawn(function()
+        local ok, out, err, failed = pcall(work)
+        local text, is_error
+        if not ok then
+          text, is_error = "error: " .. tostring(out), true
+        elseif err then
+          text, is_error = "error: " .. tostring(err), true
+        else
+          text, is_error = out, failed == true
+        end
+        msg_counter = msg_counter + 1
+        local header_type = is_error and "error" or "status"
+        deliver(caller, core.format_message("dispatcher", header_type, core.short_id(msg_counter), action .. ": " .. text), is_error)
+      end)
+      return action .. " accepted; the result arrives as a [dispatch <- dispatcher] message."
     end,
   })
 
@@ -854,7 +905,7 @@ end
 
 function M.setup(opts)
   for k, v in pairs(opts or {}) do
-    if k == "profiles" or k == "gates" or k == "repo_limits" then
+    if k == "profiles" then
       for name, value in pairs(v) do
         cfg[k][name] = value
       end

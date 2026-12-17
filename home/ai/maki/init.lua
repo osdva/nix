@@ -3,8 +3,13 @@
 
 -- Start every session in YOLO mode (no permission prompts; deny rules still
 -- apply).
+-- A bash call that hits its timeout moves to the background instead of being
+-- killed; its result arrives as a message.
 maki.setup({
   always_yolo = true,
+  plugins = {
+    bash = { background_on_timeout = true },
+  },
 })
 
 -- Claude subscription provider.

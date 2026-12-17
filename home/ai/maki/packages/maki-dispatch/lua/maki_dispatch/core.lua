@@ -59,7 +59,7 @@ function M.bead_task(bead)
   return table.concat(lines, "\n")
 end
 
--- opts: repo, worktree, branch, key, task (string), has_brief (bool)
+-- opts: repo, worktree, branch, key, task (string), brief (repo-relative path or nil)
 function M.build_prompt(opts)
   local lines = {
     "You are a dispatched coding agent. You work alone in your own git worktree; an orchestrator session reviews and merges your work.",
@@ -77,8 +77,8 @@ function M.build_prompt(opts)
     "- Do not ssh to production hosts and do not read env or secret files (.env, /etc/*.env, sops secrets).",
     "- First read AGENTS.md (and the AGENTS.md of the area you touch) and follow its work rules; load every skill it requires with the skill tool.",
   }
-  if opts.has_brief then
-    lines[#lines + 1] = "- Follow .agents/briefs/worktree-agent.md."
+  if opts.brief then
+    lines[#lines + 1] = "- Follow " .. opts.brief .. "."
   end
   local tail = {
     "- Run the repository quality gate before you finish. The dispatcher reruns it on its own after you stop.",
@@ -151,7 +151,7 @@ end
 
 function M.gate_summary(cmd, code, stdout, stderr, max_lines)
   if not cmd then
-    return { status = "none", text = "no gate configured" }
+    return { status = "none", text = "no gate configured: add a \"gate\" to " .. M.REPO_CONFIG .. " in the repo" }
   end
   local status = code == 0 and "passed" or "failed"
   local body = M.tail_lines((stdout or "") .. "\n" .. (stderr or ""), max_lines or 15)
@@ -237,9 +237,40 @@ end
 
 local OCCUPYING = { running = true, gating = true }
 
--- Queued keys that may start now, in queue order. limits: total (all repos)
--- and per_repo[repo_name], falling back to total. Running and gating runs
--- hold a slot; a queued run of a full repo does not block later repos.
+M.REPO_CONFIG = ".agents/dispatch.json"
+
+-- Parses a repo's dispatch.json text. Missing file (nil text) is an empty
+-- config. Returns config or nil, error.
+function M.parse_repo_config(text, decode)
+  if text == nil then
+    return {}
+  end
+  local ok, data = pcall(decode, text)
+  if not ok or type(data) ~= "table" then
+    return nil, M.REPO_CONFIG .. " is not a JSON object"
+  end
+  local out = {}
+  for key, value in pairs(data) do
+    if key == "gate" or key == "brief" then
+      if type(value) ~= "string" or M.trim(value) == "" then
+        return nil, M.REPO_CONFIG .. ": " .. key .. " must be a non-empty string"
+      end
+      out[key] = value
+    elseif key == "max_tabs" then
+      if type(value) ~= "number" or value < 1 or value % 1 ~= 0 then
+        return nil, M.REPO_CONFIG .. ": max_tabs must be a positive integer"
+      end
+      out.max_tabs = value
+    else
+      return nil, M.REPO_CONFIG .. ": unknown key " .. tostring(key)
+    end
+  end
+  return out
+end
+
+-- Queued keys that may start now, in queue order. limits.total caps all
+-- repos; each run's max_tabs (from its repo's dispatch.json) caps its repo.
+-- Running and gating runs hold a slot; a full repo does not block others.
 function M.pick_startable(queue, runs, limits)
   local total, by_repo = 0, {}
   for _, r in pairs(runs) do
@@ -252,7 +283,7 @@ function M.pick_startable(queue, runs, limits)
   for _, key in ipairs(queue) do
     local r = runs[key]
     if r and r.state == "queued" then
-      local cap = (limits.per_repo or {})[r.repo_name] or limits.total
+      local cap = r.max_tabs or limits.total
       local used = by_repo[r.repo_name] or 0
       if total < limits.total and used < cap then
         picked[#picked + 1] = key

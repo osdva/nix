@@ -1,0 +1,3 @@
+{
+  "gate": "cd home/ai/maki/packages/maki-dispatch && luajit tests/core.lua && cd - >/dev/null && nix flake check"
+}

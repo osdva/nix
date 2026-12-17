@@ -43,7 +43,7 @@ case("bead task skips empty sections", function()
 end)
 
 case("prompt", function()
-  local p = core.build_prompt({ repo = "/r", worktree = "/w", branch = "b", key = "k", task = "DO IT", has_brief = true })
+  local p = core.build_prompt({ repo = "/r", worktree = "/w", branch = "b", key = "k", task = "DO IT", brief = ".agents/briefs/worktree-agent.md" })
   has(p, "Worktree (your working directory): /w")
   has(p, "worktree-agent.md")
   has(p, "dispatch_message")
@@ -142,22 +142,38 @@ end)
 
 case("queue limits", function()
   local runs = {
-    r1 = { repo_name = "big", state = "running" },
-    r2 = { repo_name = "big", state = "gating" },
-    q1 = { repo_name = "big", state = "queued" },
+    r1 = { repo_name = "big", state = "running", max_tabs = 2 },
+    r2 = { repo_name = "big", state = "gating", max_tabs = 2 },
+    q1 = { repo_name = "big", state = "queued", max_tabs = 2 },
     q2 = { repo_name = "small", state = "queued" },
     q3 = { repo_name = "small", state = "queued" },
     d1 = { repo_name = "small", state = "done" },
   }
-  local limits = { total = 4, per_repo = { big = 2 } }
-  local p = core.pick_startable({ "q1", "q2", "q3" }, runs, limits)
+  local p = core.pick_startable({ "q1", "q2", "q3" }, runs, { total = 4 })
   eq(#p, 2)
   eq(p[1], "q2")
   eq(p[2], "q3")
-  p = core.pick_startable({ "q2", "q3" }, runs, { total = 3, per_repo = {} })
+  p = core.pick_startable({ "q2", "q3" }, runs, { total = 3 })
   eq(#p, 1)
   eq(p[1], "q2")
-  eq(#core.pick_startable({ "missing" }, runs, limits), 0)
+  eq(#core.pick_startable({ "missing" }, runs, { total = 4 }), 0)
+end)
+
+case("repo config", function()
+  local decode = function(s)
+    return load("return " .. s:gsub('"([%w_]+)":', "%1="):gsub("%[", "{"):gsub("%]", "}"))()
+  end
+  local c = core.parse_repo_config('{"gate": "just check", "max_tabs": 3, "brief": "b.md"}', decode)
+  eq(c.gate, "just check")
+  eq(c.max_tabs, 3)
+  eq(c.brief, "b.md")
+  eq(next(core.parse_repo_config(nil, decode)), nil)
+  local _, err = core.parse_repo_config('{"max_tabs": 0}', decode)
+  has(err, "max_tabs must be a positive integer")
+  _, err = core.parse_repo_config('{"gates": "x"}', decode)
+  has(err, "unknown key gates")
+  _, err = core.parse_repo_config("nope", decode)
+  has(err, "not a JSON object")
 end)
 
 if failures > 0 then
