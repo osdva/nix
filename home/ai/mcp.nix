@@ -54,6 +54,19 @@ let
         "pi"
       ];
     };
+    baratorama-v2 = {
+      url = "https://baratorama-vps.ribbon-gila.ts.net:8444/admin/mcp";
+      description = "Baratorama v2 admin MCP (Tailnet only)";
+      auth = {
+        env = "BARATORAMA_V2_MCP_KEY";
+        secret = "BARATORAMA_V2_MCP_KEY";
+      };
+      agents = [
+        "claude-code"
+        "codex"
+        "maki"
+      ];
+    };
     paper = {
       command = "/home/osdva/.paper/bin/paper";
       args = [ "mcp" ];
