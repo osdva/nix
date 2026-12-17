@@ -148,6 +148,11 @@ local pump
 local function finish(run, state)
   local msgs = maki.session.messages({ session = run.session })
   run.summary = msgs and core.last_assistant_text(msgs) or ""
+  if state == "done" and msgs and core.was_cancelled(msgs) then
+    state = "interrupted"
+    run.summary = "turn was cancelled (Esc, /reload or restart); resume with dispatch action=resume. Last message: "
+      .. run.summary
+  end
   if state == "done" then
     run.state = "gating"
     save()
@@ -436,6 +441,34 @@ local function dispatch_start(input, caller)
   return out, nil, #lines == 0
 end
 
+local function dispatch_resume(input)
+  local run = runs[input.key]
+  if not run or not run.session then
+    return nil, "no run with a tab: " .. tostring(input.key)
+  end
+  if run.state == "running" or run.state == "gating" or run.state == "queued" then
+    return nil, run.key .. " is already " .. run.state
+  end
+  local st = maki.session.read({ session = run.session })
+  if not st or st.status == "stored" then
+    return nil, run.key .. "'s tab is closed; clean it and dispatch again"
+  end
+  local text = input.prompt
+  if not text or core.trim(text) == "" then
+    text = "Continue your task from where you stopped. Remember: workdir=" .. run.worktree .. " on every bash call."
+  end
+  local res, err = maki.session.prompt(text, { session = run.session })
+  if not res then
+    return nil, "prompt: " .. tostring(err)
+  end
+  run.state = "running"
+  run.started_at = now()
+  run.gate, run.reply, run.finished_at, run.flagged_input = nil, nil, nil, nil
+  save()
+  monitor(run)
+  return run.key .. " resumed"
+end
+
 local function dispatch_retune(input, return_to)
   local run = runs[input.key]
   if not run or not run.session then
@@ -591,13 +624,14 @@ local function register()
 - action=start: repo (absolute path of the main checkout) plus beads (ids) and/or prompt. Returns at once; a batched report with each run's reply and gate result arrives in this session when tabs stop.
 - action=status: list runs.
 - action=clean: remove a finished run's worktree and branch (key; force=true to drop unmerged commits).
+- action=resume: prompt a finished, interrupted or stalled run's tab to continue (key; optional prompt) and watch it again.
 - action=retune: change a running tab's model and/or thinking (key plus profile, or model and/or thinking); applies from its next model call.
 The dispatcher never merges, pushes or closes beads. Message running tabs with dispatch_message.]],
     audiences = { "main" },
     schema = {
       type = "object",
       properties = {
-        action = { type = "string", enum = { "start", "status", "clean", "retune" }, description = "What to do (default start)" },
+        action = { type = "string", enum = { "start", "status", "clean", "retune", "resume" }, description = "What to do (default start)" },
         thinking = { type = "string", description = "retune: thinking level (off, low, high, max, ...)" },
         model = { type = "string", description = "retune: model spec, e.g. ocgo/deepseek-v4.1-flash" },
         repo = { type = "string", description = "Absolute path of the repository main checkout" },
@@ -605,7 +639,7 @@ The dispatcher never merges, pushes or closes beads. Message running tabs with d
         prompt = { type = "string", description = "Free task prompt for one tab" },
         title = { type = "string", description = "Short title for a free prompt run" },
         profile = { type = "string", description = "Profile name (default deepseek-max)" },
-        key = { type = "string", description = "Run key for clean and retune" },
+        key = { type = "string", description = "Run key for clean, retune and resume" },
         force = { type = "boolean", description = "clean even with commits not in main" },
       },
     },
@@ -614,6 +648,8 @@ The dispatcher never merges, pushes or closes beads. Message running tabs with d
       local out, err, failed
       if action == "status" then
         out = dispatch_status()
+      elseif action == "resume" then
+        out, err = dispatch_resume(input)
       elseif action == "retune" then
         out, err = dispatch_retune(input, ctx:session_id())
       elseif action == "clean" then

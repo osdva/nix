@@ -182,6 +182,14 @@ function M.last_assistant_text(messages)
   return ""
 end
 
+function M.was_cancelled(messages)
+  local last = messages and messages[#messages]
+  if not last or last.role ~= "user" then
+    return false
+  end
+  return M.trim(text_of(last.content)) == "[Cancelled by user]"
+end
+
 function M.clip(s, max)
   s = tostring(s or "")
   if #s <= max then

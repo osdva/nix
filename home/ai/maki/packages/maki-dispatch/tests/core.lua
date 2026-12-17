@@ -96,6 +96,12 @@ case("last assistant text", function()
   eq(core.last_assistant_text({}), "")
 end)
 
+case("cancelled", function()
+  eq(core.was_cancelled({ { role = "user", content = { { type = "text", text = "[Cancelled by user]" } } } }), true)
+  eq(core.was_cancelled({ { role = "assistant", content = { { type = "text", text = "done" } } } }), false)
+  eq(core.was_cancelled({}), false)
+end)
+
 case("report", function()
   local r = core.format_report({
     { key = "k1", state = "done", branch = "b1", worktree = "/w1", gate = { text = "g ok" }, reply = "R" },
