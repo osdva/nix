@@ -919,6 +919,13 @@ function M.setup(opts)
   maki.async.spawn(function()
     load()
     for _, run in pairs(runs) do
+      -- Runs saved before repo configs existed carry no gate or tab limit.
+      if run.repo and run.gate_cmd == nil and run.max_tabs == nil then
+        local repo_cfg = core.parse_repo_config(maki.fs.read(run.repo .. "/" .. core.REPO_CONFIG), maki.json.decode)
+        if repo_cfg then
+          run.gate_cmd, run.max_tabs = repo_cfg.gate, repo_cfg.max_tabs
+        end
+      end
       if run.state == "gating" then
         run.state = "running"
       end
