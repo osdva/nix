@@ -245,6 +245,45 @@ function M.next_to_start(queue, running, limit)
   return out
 end
 
+local ACTIVE = { running = true, gating = true, queued = true }
+
+-- Counts one caller's runs for its status bar segment.
+function M.status_counts(runs, caller)
+  local c = { running = 0, gating = 0, queued = 0, asking = 0, stopped = 0 }
+  for _, r in pairs(runs) do
+    if r.caller == caller then
+      if r.state == "running" and r.waiting then
+        c.asking = c.asking + 1
+      elseif ACTIVE[r.state] then
+        c[r.state] = c[r.state] + 1
+      else
+        c.stopped = c.stopped + 1
+      end
+    end
+  end
+  return c
+end
+
+function M.status_text(c)
+  local parts = {}
+  local order = {
+    { "running", "running" },
+    { "asking", "asking" },
+    { "gating", "gating" },
+    { "queued", "queued" },
+    { "stopped", "to review" },
+  }
+  for _, o in ipairs(order) do
+    if c[o[1]] > 0 then
+      parts[#parts + 1] = c[o[1]] .. " " .. o[2]
+    end
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return "dispatch " .. table.concat(parts, " · ")
+end
+
 function M.short_id(n)
   return string.format("%04x", n % 65536)
 end

@@ -124,6 +124,22 @@ case("report", function()
   has(r, "last message (no reply sent):\nS")
 end)
 
+case("status", function()
+  local runs = {
+    a = { caller = "o", state = "running" },
+    b = { caller = "o", state = "running", waiting = true },
+    c = { caller = "o", state = "queued" },
+    d = { caller = "o", state = "done" },
+    e = { caller = "other", state = "running" },
+  }
+  local c = core.status_counts(runs, "o")
+  eq(c.running, 1)
+  eq(c.asking, 1)
+  eq(c.stopped, 1)
+  eq(core.status_text(c), "dispatch 1 running · 1 asking · 1 queued · 1 to review")
+  eq(core.status_text(core.status_counts({}, "o")), nil)
+end)
+
 case("queue", function()
   local n = core.next_to_start({ "a", "b", "c" }, 3, 4)
   eq(#n, 1)

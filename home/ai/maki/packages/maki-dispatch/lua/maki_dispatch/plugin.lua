@@ -39,7 +39,45 @@ local function now()
   return os.time()
 end
 
+-- Status bar: each orchestrator tab shows its own runs, each worker tab its key.
+local shown_callers = {}
+
+local function refresh_status()
+  local callers = {}
+  for _, r in pairs(runs) do
+    if r.caller then
+      callers[r.caller] = true
+    end
+  end
+  for caller in pairs(shown_callers) do
+    callers[caller] = true
+  end
+  local next_shown = {}
+  for caller in pairs(callers) do
+    local counts = core.status_counts(runs, caller)
+    local text = core.status_text(counts)
+    if text then
+      maki.ui.status_segment({
+        id = "orchestrator",
+        session = caller,
+        text = text,
+        style = counts.asking > 0 and "warning" or "status_dim",
+      })
+      next_shown[caller] = true
+    else
+      maki.ui.status_segment({ id = "orchestrator", session = caller, remove = true })
+    end
+  end
+  shown_callers = next_shown
+  for _, r in pairs(runs) do
+    if r.session then
+      maki.ui.status_segment({ id = "worker", session = r.session, text = "dispatch " .. r.key .. " · " .. r.state })
+    end
+  end
+end
+
 local function save()
+  pcall(refresh_status)
   local ok, err = pcall(function()
     maki.fs.mkdir(cfg.state_file:match("^(.*)/[^/]+$"), { parents = true })
     maki.fs.atomic_write(cfg.state_file, maki.json.encode({ runs = runs, queue = queue }))
@@ -565,6 +603,9 @@ local function dispatch_clean(input)
     return nil, "worktree remove failed: " .. tostring(res and res.err)
   end
   sh({ "git", "-C", run.repo, "branch", "-D", run.branch }, run.repo)
+  if run.session then
+    pcall(maki.ui.status_segment, { id = "worker", session = run.session, remove = true })
+  end
   runs[run.key] = nil
   save()
   return "removed " .. run.worktree .. " and " .. run.branch
