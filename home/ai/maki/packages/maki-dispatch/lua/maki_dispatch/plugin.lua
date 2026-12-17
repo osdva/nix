@@ -436,6 +436,56 @@ local function dispatch_start(input, caller)
   return out, nil, #lines == 0
 end
 
+local function dispatch_retune(input, return_to)
+  local run = runs[input.key]
+  if not run or not run.session then
+    return nil, "no live run " .. tostring(input.key)
+  end
+  local opts = {}
+  if input.profile then
+    local profile = cfg.profiles[input.profile]
+    if not profile then
+      return nil, "unknown profile " .. input.profile
+    end
+    opts.spec, opts.thinking = profile.model, profile.thinking
+    run.profile = input.profile
+  end
+  if input.model then
+    opts.spec = input.model
+  end
+  if input.thinking then
+    opts.thinking = input.thinking
+  end
+  if not opts.spec and not opts.thinking then
+    return nil, "give profile, model or thinking"
+  end
+  local permit = tab_lock:acquire()
+  local state, err
+  local ok, perr = pcall(function()
+    maki.session.focus(run.session)
+    if not wait_until(function()
+      return maki.session.current() == run.session
+    end) then
+      err = "focus did not reach " .. run.session
+      return
+    end
+    state, err = maki.model.set(opts)
+  end)
+  if return_to then
+    maki.session.focus(return_to)
+  end
+  permit:release()
+  if not ok then
+    return nil, tostring(perr)
+  end
+  if not state then
+    return nil, "model.set: " .. tostring(err)
+  end
+  save()
+  return run.key .. " now on " .. tostring(state.spec) .. " thinking " .. tostring(state.thinking)
+    .. " (applies from its next model call)"
+end
+
 local function dispatch_status()
   local rows = {}
   for _, r in pairs(runs) do
@@ -541,18 +591,21 @@ local function register()
 - action=start: repo (absolute path of the main checkout) plus beads (ids) and/or prompt. Returns at once; a batched report with each run's reply and gate result arrives in this session when tabs stop.
 - action=status: list runs.
 - action=clean: remove a finished run's worktree and branch (key; force=true to drop unmerged commits).
+- action=retune: change a running tab's model and/or thinking (key plus profile, or model and/or thinking); applies from its next model call.
 The dispatcher never merges, pushes or closes beads. Message running tabs with dispatch_message.]],
     audiences = { "main" },
     schema = {
       type = "object",
       properties = {
-        action = { type = "string", enum = { "start", "status", "clean" }, description = "What to do (default start)" },
+        action = { type = "string", enum = { "start", "status", "clean", "retune" }, description = "What to do (default start)" },
+        thinking = { type = "string", description = "retune: thinking level (off, low, high, max, ...)" },
+        model = { type = "string", description = "retune: model spec, e.g. ocgo/deepseek-v4.1-flash" },
         repo = { type = "string", description = "Absolute path of the repository main checkout" },
         beads = { type = "array", items = { type = "string" }, description = "Bead ids to dispatch, one tab each" },
         prompt = { type = "string", description = "Free task prompt for one tab" },
         title = { type = "string", description = "Short title for a free prompt run" },
         profile = { type = "string", description = "Profile name (default deepseek-max)" },
-        key = { type = "string", description = "Run key for action=clean" },
+        key = { type = "string", description = "Run key for clean and retune" },
         force = { type = "boolean", description = "clean even with commits not in main" },
       },
     },
@@ -561,6 +614,8 @@ The dispatcher never merges, pushes or closes beads. Message running tabs with d
       local out, err, failed
       if action == "status" then
         out = dispatch_status()
+      elseif action == "retune" then
+        out, err = dispatch_retune(input, ctx:session_id())
       elseif action == "clean" then
         out, err = dispatch_clean(input)
       else
