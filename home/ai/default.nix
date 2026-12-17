@@ -144,6 +144,7 @@ let
 in
 {
   imports = [
+    ./agent-cli
     ./agy.nix
     ./claude-code.nix
     ./codex.nix
