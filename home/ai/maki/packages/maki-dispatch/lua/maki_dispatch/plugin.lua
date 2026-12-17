@@ -79,7 +79,10 @@ local function refresh_status()
 end
 
 local function save()
-  pcall(refresh_status)
+  local sok, serr = pcall(refresh_status)
+  if not sok then
+    maki.log.warn("maki_dispatch: status bar refresh failed: " .. tostring(serr))
+  end
   local ok, err = pcall(function()
     maki.fs.mkdir(cfg.state_file:match("^(.*)/[^/]+$"), { parents = true })
     maki.fs.atomic_write(cfg.state_file, maki.json.encode({ runs = runs, queue = queue }))
