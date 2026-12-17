@@ -3,6 +3,7 @@
 { pkgs, ... }:
 {
   imports = [
+    ./ardia.nix
     ./bitwarden.nix
     ./helium.nix
     ./noctalia.nix
@@ -30,6 +31,10 @@
         wrapProgram $out/bin/librepods --unset QT_STYLE_OVERRIDE
       '';
     }))
+    # 3D. blender-mcp in home/ai drives it over the addon's socket; install the
+    # addon once with `mcp-for-blender install-addon`, then enable "MCP for
+    # Blender" under Preferences -> Add-ons.
+    pkgs.blender
   ];
 
   # --- niri --------------------------------------------------------------------

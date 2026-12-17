@@ -126,6 +126,20 @@ pi                                            # first run installs its npm: pack
 nvim                                          # vim.pack installs plugins, Mason installs LSPs
 ```
 
+### Blender
+
+Blender comes from `home/desktop/default.nix`; `overlays/blender-mcp.nix`
+builds the `blender-mcp` server that pi, Claude Code, Codex, OpenCode and agy
+point at. The addon half is per-user, so install it once — after opening
+Blender at least once, so its config directory exists:
+
+```sh
+mcp-for-blender install-addon                 # ~/.config/blender/<version>/scripts/addons/
+```
+
+Then Preferences → Add-ons → enable **MCP for Blender**, and in the 3D
+viewport's sidebar (`N`) → **MCP for Blender** → **Connect to MCP server**.
+
 ## 8. /etc/nixos
 
 Point `/etc/nixos` at the repo, so a plain `nixos-rebuild` finds this host:

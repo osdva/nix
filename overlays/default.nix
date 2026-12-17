@@ -2,6 +2,8 @@
 # Add a file here and extend `overlays` below.
 let
   overlays = [
+    (import ./ardia.nix)
+    (import ./blender-mcp.nix)
     (import ./gearlever.nix)
     (import ./openspec.nix)
     (import ./trayscale.nix)
