@@ -48,23 +48,6 @@ let
       # agy sends ${VAR} headers literally (google-antigravity/antigravity-cli#233),
       # and codex is often launched outside the fish wrapper.
       agents = [
-        "autolith"
-        "claude-code"
-        "maki"
-        "opencode"
-        "pi"
-      ];
-    };
-    baratorama-admin = {
-      url = "https://baratorama-vps.ribbon-gila.ts.net/admin/mcp";
-      description = "Baratorama admin MCP: inbox, catalog search, failure groups, review clusters, operations";
-      auth = {
-        env = "ADMIN_MCP_TOKEN";
-        secret = "ADMIN_MCP_TOKEN";
-        oauth = false;
-      };
-      agents = [
-        "autolith"
         "claude-code"
         "maki"
         "opencode"
@@ -103,13 +86,6 @@ let
   headerName = s: s.auth.header or "Authorization";
   headerValue = s: "${s.auth.scheme or "Bearer "}${envRef s.auth.env}";
 
-  autolithEnvName =
-    name: "AUTOLITH_MCP_${lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] name)}_AUTHORIZATION";
-
-  autolithAuthEnv =
-    agent:
-    lib.mapAttrs' (name: s: lib.nameValuePair (autolithEnvName name) s.auth.secret) (authServers agent);
-
   toMaki =
     agent:
     let
@@ -130,41 +106,6 @@ let
           '';
     in
     concatStringsSep "\n" (mapAttrsToList render (forAgent agent));
-
-  toAutolith =
-    agent:
-    let
-      render =
-        name: s:
-        if s ? url then
-          ''
-            (:name "${name}"
-             :transport
-             (:type :http
-              :url "${s.url}"
-              ${
-                optionalString (s ? auth) '':headers (("${headerName s}" :environment "${autolithEnvName name}"))''
-              })
-             :required-p nil)
-          ''
-        else
-          ''
-            (:name "${name}"
-             :transport
-             (:type :stdio
-              :command "${s.command}"
-              ${optionalString ((s.args or [ ]) != [ ])
-                ":arguments (${concatMapStringsSep " " (a: "\"${a}\"") s.args})"
-              }
-              :environment (("HOME" :environment "HOME")))
-             :required-p nil)
-          '';
-    in
-    ''
-      (:version 1
-       :servers
-       (${concatStringsSep "\n" (mapAttrsToList render (forAgent agent))}))
-    '';
 
   toAgy =
     agent:
@@ -274,9 +215,7 @@ in
     forAgent
     authEnv
     fishEnvPrefix
-    autolithAuthEnv
     toMaki
-    toAutolith
     toAgy
     toPi
     toClaude

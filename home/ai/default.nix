@@ -145,7 +145,6 @@ in
 {
   imports = [
     ./agy.nix
-    ./autolith.nix
     ./claude-code.nix
     ./codex.nix
     ./maki.nix
@@ -170,7 +169,7 @@ in
     llmAgents.rtk
   ];
 
-  # opencode, maki and autolith discover ~/.agents/skills. Link each shared
+  # opencode and maki discover ~/.agents/skills. Link each shared
   # skill individually so entries an agent manages itself stay untouched.
   home.file = lib.listToAttrs (
     map (s: {

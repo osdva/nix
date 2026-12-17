@@ -48,10 +48,6 @@
     "opencode/agents/coordinator.md".source = ../../files/opencode/agents/coordinator.md;
     "opencode/agents/developer.md".source = ../../files/opencode/agents/developer.md;
     "opencode/agents/verifier.md".source = ../../files/opencode/agents/verifier.md;
-    # Reads the admin MCP token from Bitwarden at startup, since OpenCode cannot
-    # fetch a secret from configuration. See the file for the entry it reads.
-    "opencode/plugins/baratorama-admin-token/index.js".source =
-      ../../files/opencode/plugins/baratorama-admin-token/index.js;
     # Reads LINEAR_API_KEY from Bitwarden and injects the Linear MCP header.
     "opencode/plugins/linear-token/index.js".source =
       ../../files/opencode/plugins/linear-token/index.js;
