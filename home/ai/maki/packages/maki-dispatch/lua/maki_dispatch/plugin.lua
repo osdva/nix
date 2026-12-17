@@ -41,39 +41,36 @@ local function now()
   return os.time()
 end
 
--- Status bar: each orchestrator tab shows its own runs, each worker tab its key.
-local shown_callers = {}
+-- Status bar: every tab shows a summary of all runs; each worker tab shows
+-- its own key and state instead.
+local last_status = {}
+
+local function set_segment(opts)
+  local sig = maki.json.encode(opts)
+  local slot = (opts.session or "*") .. "/" .. opts.id
+  if last_status[slot] == sig then
+    return
+  end
+  last_status[slot] = sig
+  local a, b = maki.ui.status_segment(opts)
+  maki.log.info("maki_dispatch: status " .. slot .. " = " .. tostring(opts.text) .. " -> " .. tostring(a) .. " " .. tostring(b))
+end
 
 local function refresh_status()
-  local callers = {}
-  for _, r in pairs(runs) do
-    if r.caller then
-      callers[r.caller] = true
-    end
+  local all = {}
+  for key, r in pairs(runs) do
+    all[key] = { caller = "*", state = r.state, waiting = r.waiting }
   end
-  for caller in pairs(shown_callers) do
-    callers[caller] = true
+  local counts = core.status_counts(all, "*")
+  local text = core.status_text(counts)
+  if text then
+    set_segment({ id = "summary", text = text, style = counts.asking > 0 and "warning" or "status_dim" })
+  else
+    set_segment({ id = "summary", remove = true })
   end
-  local next_shown = {}
-  for caller in pairs(callers) do
-    local counts = core.status_counts(runs, caller)
-    local text = core.status_text(counts)
-    if text then
-      maki.ui.status_segment({
-        id = "orchestrator",
-        session = caller,
-        text = text,
-        style = counts.asking > 0 and "warning" or "status_dim",
-      })
-      next_shown[caller] = true
-    else
-      maki.ui.status_segment({ id = "orchestrator", session = caller, remove = true })
-    end
-  end
-  shown_callers = next_shown
   for _, r in pairs(runs) do
     if r.session then
-      maki.ui.status_segment({ id = "worker", session = r.session, text = "dispatch " .. r.key .. " · " .. r.state })
+      set_segment({ id = "summary", session = r.session, text = "dispatch " .. r.key .. " · " .. r.state })
     end
   end
 end
@@ -652,7 +649,7 @@ local function dispatch_clean(input)
   end
   sh({ "git", "-C", run.repo, "branch", "-D", run.branch }, run.repo)
   if run.session then
-    pcall(maki.ui.status_segment, { id = "worker", session = run.session, remove = true })
+    pcall(maki.ui.status_segment, { id = "summary", session = run.session, remove = true })
   end
   runs[run.key] = nil
   save()
