@@ -3,6 +3,7 @@
 {
   llmAgents,
   rtkInit,
+  mcp,
   ...
 }:
 {
@@ -12,16 +13,7 @@
     mutableSettings = true;
     settings = {
       features.hooks = true;
-      # Mobbin design references. Authorise over OAuth once:
-      # `codex mcp login mobbin`.
-      mcp_servers.mobbin = {
-        url = "https://api.mobbin.com/mcp";
-      };
-      # Paper design files. Paper Desktop installs the CLI at ~/.paper/bin.
-      mcp_servers.paper = {
-        command = "/home/osdva/.paper/bin/paper";
-        args = [ "mcp" ];
-      };
+      mcp_servers = mcp.toCodex "codex";
     };
     hooks.PreToolUse = [
       {

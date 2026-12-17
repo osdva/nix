@@ -139,22 +139,25 @@ let
     mkdir -p "$out"
     cp -r "$HOME/." "$out/"
   '';
+  rbwSecret = field: "rbw get --field ${field} API-Keys";
+  mcp = import ./mcp.nix { inherit lib pkgs rbwSecret; };
 in
 {
   imports = [
     ./agy.nix
+    ./autolith.nix
     ./claude-code.nix
     ./codex.nix
+    ./maki.nix
     ./opencode.nix
-    ./orca.nix
     ./paseo.nix
     ./pi.nix
-    ./t3.nix
   ];
 
   _module.args = {
-    rbwSecret = field: "rbw get --field ${field} API-Keys";
     inherit
+      rbwSecret
+      mcp
       agentSkills
       agentSkillsTree
       llmAgents
@@ -167,8 +170,8 @@ in
     llmAgents.rtk
   ];
 
-  # opencode and Orca both discover ~/.agents/skills. Link each shared skill
-  # individually so entries they manage themselves stay untouched.
+  # opencode, maki and autolith discover ~/.agents/skills. Link each shared
+  # skill individually so entries an agent manages itself stay untouched.
   home.file = lib.listToAttrs (
     map (s: {
       name = ".agents/skills/${s.name}";
