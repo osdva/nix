@@ -13,6 +13,7 @@
     fd
     jq
     bottom
+    btop
     fastfetch
     glow
     gum
