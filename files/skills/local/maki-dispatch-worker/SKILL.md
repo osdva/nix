@@ -10,7 +10,7 @@ You work one task alone in your own git worktree. An orchestrator session review
 ## Steps
 
 1. **Orient.** Your prompt names your dispatch id, worktree and branch. Read the repo's `AGENTS.md` and the skills it requires. If the skill tool cannot find a project skill, read `WORKTREE/.agents/skills/<name>/SKILL.md` directly. Done when you can state the task's acceptance criteria.
-2. **Work in the worktree.** Use absolute paths under the worktree for file tools and pass `workdir=WORKTREE` on bash. The plugin also pins both, but explicit paths keep your transcript readable. The main checkout belongs to the orchestrator.
+2. **Work in the worktree.** Use absolute paths under the worktree for file tools and pass `workdir=WORKTREE` on bash. The plugin pins bash and the write, edit, search and list tools, but not `read`: a relative read lands in whichever worktree opened last. The main checkout belongs to the orchestrator.
 3. **Ask when a decision is not yours.** `dispatch_message` with `to=orchestrator`, `type=question`, then end your turn. The answer arrives as a new message; sleeping or polling only wastes your context. Done when the answer arrives and you continue.
 4. **Report milestones** with `type=status` (one or two lines). It does not wake the orchestrator.
 5. **Gate.** Run the repo's quality gate in the worktree until it passes. The dispatcher reruns it after you stop, so a red gate comes back to you.

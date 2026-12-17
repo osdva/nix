@@ -627,7 +627,9 @@ end
 -- Pin dispatched tabs to their worktree. maki keeps one shell directory per
 -- process, which /cd moves for every tab, so relative paths and bash calls
 -- without workdir would land in whichever worktree was opened last.
-local PATH_TOOLS = { read = true, write = true, edit = true, multiedit = true, edit_lines = true, index = true }
+-- read is left out: while any plugin hooks it, code_execution loses open()
+-- in every session, the orchestrator's included. Workers use absolute reads.
+local PATH_TOOLS = { write = true, edit = true, multiedit = true, edit_lines = true, index = true }
 local DIR_TOOLS = { grep = true, glob = true, list = true }
 
 local function pin_input(input, ctx)
