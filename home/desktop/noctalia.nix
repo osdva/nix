@@ -208,6 +208,12 @@ in
     };
   };
 
+  # The shell leaked to ~16 GiB over 9 days; keep it bounded.
+  systemd.user.services.noctalia.Service = {
+    MemoryHigh = "1G";
+    MemoryMax = "2G";
+  };
+
   # Directories the config above points at.
   home.activation.noctaliaDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run mkdir -p "${home}/Pictures/wallpapers" "${home}/Pictures/Screenshots"
