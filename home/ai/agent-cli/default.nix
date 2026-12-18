@@ -21,6 +21,8 @@ let
 
   config = {
     default_profile = "pi";
+    # Herdr app pane for each worker: auto | right | down | tab | none.
+    default_pane = "auto";
     profiles = {
       pi.argv = [
         "pi"

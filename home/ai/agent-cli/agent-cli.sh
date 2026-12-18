@@ -12,13 +12,16 @@ usage() {
   cat <<'EOF'
 agent-cli start <repo> (--task TEXT | --task-file FILE) [--key KEY] [--profile NAME]
                 [--gate CMD] [--base BRANCH] [--no-worktree]
+                [--pane auto|right|down|tab|none]
 agent-cli gate <key>
 agent-cli status [--json]
 agent-cli clean <key> [--force]
 
 start   Creates worktree and branch <key> from --base (default main), starts
         the profile's agent as an hc child of this terminal with the task,
-        and tells it to report with hc send.
+        and tells it to report with hc send. --pane shows it in the Herdr
+        app (default: config default_pane, else none); auto opens the first
+        worker to the right and stacks later ones below the last.
 gate    Runs the run's --gate command in its directory; one gate at a time
         per machine. Prints the last 40 lines and exits with the gate's code.
 status  Lists runs with their terminal, status, commits ahead and dirtiness.
@@ -60,8 +63,57 @@ term_live() {
   [ "$(term_json "$1" | jq -r '.state // empty')" = "live" ]
 }
 
+herdr_pane_of() {
+  herdr-app ls 2>/dev/null | jq -r --arg t "$1" '[.spaces[]?.tabs[]?.terminals[]? | select(.terminal == $t) | .pane // empty] | first // empty'
+}
+
+# The last live worker of this parent that already has a pane, if any.
+sibling_with_pane() {
+  local self="$1" f addr found=""
+  for f in "$runs"/*.json; do
+    [ -e "$f" ] || continue
+    [ "$(jq -r .parent "$f")" = "$HC_TERMINAL_ID" ] || continue
+    addr="$(jq -r .terminal "$f")"
+    [ "$addr" != "$self" ] || continue
+    term_live "$addr" || continue
+    [ -n "$(herdr_pane_of "$addr")" ] && found="$addr"
+  done
+  printf '%s' "$found"
+}
+
+# Shows the worker in the Herdr app; never fails the start.
+open_pane() {
+  local addr="$1" place="$2" sibling i
+  [ "$place" = none ] && return 0
+  command -v herdr-app >/dev/null 2>&1 || { echo "agent-cli: no herdr-app on PATH; $addr has no pane" >&2; return 0; }
+  if [ "$place" = auto ]; then
+    sibling="$(sibling_with_pane "$addr")"
+    if [ -n "$sibling" ]; then
+      herdr-app "do" pane.focus --terminal "$sibling" >/dev/null 2>&1 || true
+      place=down
+    else
+      place=right
+    fi
+  fi
+  # The app learns of a new hc terminal a moment after hc run returns.
+  for ((i = 0; i < 50; i++)); do
+    herdr-app "do" terminal.keep --terminal "$addr" --place "$place" 2>/dev/null | jq -e '.error == null' >/dev/null && break
+    sleep 0.1
+  done
+  if [ "$i" = 50 ]; then
+    echo "agent-cli: herdr-app could not give $addr a pane" >&2
+    return 0
+  fi
+  [ "$place" = tab ] && return 0
+  for ((i = 0; i < 30; i++)); do
+    [ -n "$(herdr_pane_of "$addr")" ] && break
+    sleep 0.1
+  done
+  herdr-app "do" pane.focus --terminal "$HC_TERMINAL_ID" >/dev/null 2>&1 || true
+}
+
 cmd_start() {
-  local repo="" task="" key="" profile="" gate="" base="main" worktree_mode=1
+  local repo="" task="" key="" profile="" gate="" base="main" worktree_mode=1 pane=
   repo="${1:-}"
   [ -n "$repo" ] || die "start needs <repo>"
   shift
@@ -74,6 +126,7 @@ cmd_start() {
       --gate) gate="$2"; shift 2 ;;
       --base) base="$2"; shift 2 ;;
       --no-worktree) worktree_mode=0; shift ;;
+      --pane) pane="$2"; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
   done
@@ -87,6 +140,8 @@ cmd_start() {
 
   profile="${profile:-$(jq -r '.default_profile' "$config")}"
   jq -e --arg p "$profile" '.profiles[$p].argv | type == "array"' "$config" >/dev/null || die "unknown profile $profile"
+  pane="${pane:-$(jq -r '.default_pane // "none"' "$config")}"
+  case "$pane" in auto | right | down | tab | none) ;; *) die "--pane must be auto, right, down, tab or none" ;; esac
 
   mkdir -p "$runs"
   if [ -f "$(run_file "$key")" ] && term_live "$(run_get "$key" terminal)"; then
@@ -145,6 +200,8 @@ cmd_start() {
     '{key: $key, repo: $repo, dir: $dir, branch: $branch, base: $base, gate: $gate,
       profile: $profile, terminal: $terminal, parent: $parent, task: $task, started_at: $started}' \
     >"$(run_file "$key")"
+
+  open_pane "$addr" "$pane"
 
   echo "$key started in $addr ($profile) at $dir${branch:+ on $branch}; its report arrives here via hc send."
 }
