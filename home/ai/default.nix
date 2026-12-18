@@ -152,6 +152,7 @@ in
     ./opencode.nix
     ./paseo.nix
     ./pi.nix
+    ./wt-sweep
   ];
 
   _module.args = {
