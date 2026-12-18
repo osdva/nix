@@ -30,6 +30,12 @@ let
         "opencode-go/deepseek-v4.1-flash:max"
         "{task}"
       ];
+      pi-muse.argv = [
+        "pi"
+        "--model"
+        "opencode-go/muse-ember-1.1:max"
+        "{task}"
+      ];
       pi-low.argv = [
         "pi"
         "--model"
