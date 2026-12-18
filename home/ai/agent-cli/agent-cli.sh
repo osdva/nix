@@ -22,8 +22,9 @@ start   Creates worktree and branch <key> from --base (default main), starts
         and tells it to report with hc send. --pane shows it in the Herdr
         app (default: config default_pane, else none); auto opens the first
         worker to the right and stacks later ones below the last.
-gate    Runs the run's --gate command in its directory; one gate at a time
-        per machine. Prints the last 40 lines and exits with the gate's code.
+gate    Runs the run's --gate command in its directory at nice 10; one gate
+        at a time per machine. Prints the last 40 lines and the full log path,
+        and exits with the gate's code.
 status  Lists runs with their terminal, status, commits ahead and dirtiness.
 clean   Removes a finished run's worktree, branch and record. Refuses while
         its terminal is live, or with commits not in base unless --force.
@@ -171,7 +172,9 @@ cmd_start() {
     printf '.\n'
     printf '\nTask:\n%s\n' "$task"
     printf '\nWhen done, blocked or failed:\n'
-    [ -n "$gate" ] && printf -- '- Run the gate with: agent-cli gate %s\n' "$key"
+    if [ -n "$gate" ]; then
+      printf -- '- Run the full gate only with: agent-cli gate %s (one gate at a time per machine: it may queue). Never run its command (%s) yourself, nor any repo brief'"'"'s gate commands; while iterating, run only the tests you touched.\n' "$key" "$gate"
+    fi
     printf -- '- Report once with: hc send %s "<report>"\n' "$HC_TERMINAL_ID"
     printf '  The report has these lines: key: %s / state: done|failed|blocked / commits: <count ahead of %s> / dirty: yes|no / gate: pass|fail|none, with its last lines / summary: <what you did or what you need>\n' "$key" "$base"
     printf -- '- Questions for the orchestrator go the same way; then stop and wait.\n'
@@ -212,17 +215,17 @@ cmd_gate() {
   dir="$(run_get "$key" dir)"
   gate="$(run_get "$key" gate)"
   [ -n "$gate" ] || { echo "gate: none (started without --gate)"; return 0; }
-  mkdir -p "$data"
-  out="$(mktemp)"
+  mkdir -p "$data/logs"
+  out="$data/logs/$key-gate.log"
   set +e
   (
     flock 9
-    cd "$dir" && bash -c "$gate"
+    cd "$dir" && nice -n 10 bash -c "$gate"
   ) 9>"$gate_lock" >"$out" 2>&1
   code=$?
   set -e
   tail -n 40 "$out"
-  rm -f "$out"
+  echo "gate log: $out"
   if [ "$code" = 0 ]; then echo "gate: pass"; else echo "gate: fail (exit $code)"; fi
   return "$code"
 }
@@ -290,6 +293,7 @@ pass --force to delete anyway"
     git -C "$repo" branch -D "$branch" >/dev/null 2>&1 || true
   fi
   [ -n "$(term_json "$addr")" ] && hc rm "$addr" >/dev/null 2>&1 || true
+  rm -f "$data/logs/$key-gate.log"
   rm -f "$(run_file "$key")"
   echo "removed $key${branch:+ (worktree $dir, branch $branch)}"
 }
