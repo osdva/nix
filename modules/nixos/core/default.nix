@@ -87,6 +87,16 @@
   };
   boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
   boot.tmp.cleanOnBoot = true;
+  # Between boots, the daily systemd-tmpfiles-clean drops /tmp entries not
+  # modified in 10 days. systemd's own tmp.conf rule also counts access and
+  # change times, so anything merely read (du, find, indexers) never aged out.
+  # 10-tmp-age.conf sorts before tmp.conf, so this line wins over it.
+  systemd.tmpfiles.settings."10-tmp-age"."/tmp".q = {
+    mode = "1777";
+    user = "root";
+    group = "root";
+    age = "m:10d";
+  };
 
   # Locale: English UI, Brazilian formats and keyboard. Hosts can override.
   time.timeZone = lib.mkDefault "America/Sao_Paulo";
